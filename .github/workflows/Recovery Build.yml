@@ -52,15 +52,24 @@ jobs:
     - name: Display Run Parameters
       run: |
         echo "::group::User Environment Variables"
-        echo "Manifest URL: ${{ github.event.inputs.MANIFEST_URL }}"
-        echo "Manifest Branch: ${{ github.event.inputs.MANIFEST_BRANCH }}"
-        echo "Device Tree URL: ${{ github.event.inputs.DEVICE_TREE_URL }}"
-        echo "Device Tree Branch: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}"
-        echo "Device Path: ${{ github.event.inputs.DEVICE_PATH }}"
-        echo "Device Name: ${{ github.event.inputs.DEVICE_NAME }}"
-        echo "Makefile Name: ${{ github.event.inputs.MAKEFILE_NAME }}"
-        echo "Build Target: ${{ github.event.inputs.BUILD_TARGET }}.img"
+        echo "Manifest URL: $MANIFEST_URL"
+        echo "Manifest Branch: $MANIFEST_BRANCH"
+        echo "Device Tree URL: $DEVICE_TREE_URL"
+        echo "Device Tree Branch: $DEVICE_TREE_BRANCH"
+        echo "Device Path: $DEVICE_PATH"
+        echo "Device Name: $DEVICE_NAME"
+        echo "Makefile Name: $MAKEFILE_NAME"
+        echo "Build Target: $BUILD_TARGET.img"
         echo "::endgroup::"
+      env:
+        MANIFEST_URL: ${{ github.event.inputs.MANIFEST_URL }}
+        MANIFEST_BRANCH: ${{ github.event.inputs.MANIFEST_BRANCH }}
+        DEVICE_TREE_URL: ${{ github.event.inputs.DEVICE_TREE_URL }}
+        DEVICE_TREE_BRANCH: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}
+        DEVICE_PATH: ${{ github.event.inputs.DEVICE_PATH }}
+        DEVICE_NAME: ${{ github.event.inputs.DEVICE_NAME }}
+        MAKEFILE_NAME: ${{ github.event.inputs.MAKEFILE_NAME }}
+        BUILD_TARGET: ${{ github.event.inputs.BUILD_TARGET }}
  
     # You might want to Checkout your repo first, but not mandatory
     - name: Check Out
@@ -103,8 +112,11 @@ jobs:
         echo "workspace-folder=$(pwd)" >> $GITHUB_OUTPUT
         git config --global user.name "Nico170420"
         git config --global user.email "b170420nc@gmail.com"
-        repo init --depth=1 -u ${{ github.event.inputs.MANIFEST_URL }} -b ${{ github.event.inputs.MANIFEST_BRANCH }}
+        repo init --depth=1 -u "$MANIFEST_URL" -b "$MANIFEST_BRANCH"
       id: pwd
+      env:
+        MANIFEST_URL: ${{ github.event.inputs.MANIFEST_URL }}
+        MANIFEST_BRANCH: ${{ github.event.inputs.MANIFEST_BRANCH }}
           
     - name: Repo Sync
       run: |
@@ -113,16 +125,24 @@ jobs:
       
     - name: Clone device tree
       run: |
-        git clone ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.DEVICE_PATH }}
+        git clone "$DEVICE_TREE_URL" -b "$DEVICE_TREE_BRANCH" ./"$DEVICE_PATH"
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+      env:
+        DEVICE_TREE_URL: ${{ github.event.inputs.DEVICE_TREE_URL }}
+        DEVICE_TREE_BRANCH: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}
+        DEVICE_PATH: ${{ github.event.inputs.DEVICE_PATH }}
 
     - name: Clone common tree
       if: |
         github.event.inputs.COMMON_TREE_URL != null
         && github.event.inputs.COMMON_PATH != null
       run: |
-        git clone ${{ github.event.inputs.COMMON_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.COMMON_PATH }}
+        git clone "$COMMON_TREE_URL" -b "$DEVICE_TREE_BRANCH" ./"$COMMON_PATH"
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+      env:
+        COMMON_TREE_URL: ${{ github.event.inputs.COMMON_TREE_URL }}
+        DEVICE_TREE_BRANCH: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}
+        COMMON_PATH: ${{ github.event.inputs.COMMON_PATH }}
 
     - name: Check Build Tree
       uses: haya14busa/action-cond@v1
@@ -134,9 +154,11 @@ jobs:
 
     - name: Sync Device Dependencies
       run: |
-        bash ${GITHUB_WORKSPACE}/scripts/convert.sh ${{ github.event.inputs.DEVICE_PATH }}/${{ steps.buildtree.outputs.value }}.dependencies
+        bash "${GITHUB_WORKSPACE}/scripts/convert.sh" "$DEVICE_PATH/${{ steps.buildtree.outputs.value }}.dependencies"
         repo sync -j$(nproc --all)
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+      env:
+        DEVICE_PATH: ${{ github.event.inputs.DEVICE_PATH }}
       continue-on-error: true
 
     - name: Set Swap Space
@@ -148,8 +170,11 @@ jobs:
       run: |
         source build/envsetup.sh
         export ALLOW_MISSING_DEPENDENCIES=true
-        lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && make ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
+        lunch "$MAKEFILE_NAME-eng" && make clean && make "${BUILD_TARGET}image" -j$(nproc --all)
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+      env:
+        MAKEFILE_NAME: ${{ github.event.inputs.MAKEFILE_NAME }}
+        BUILD_TARGET: ${{ github.event.inputs.BUILD_TARGET }}
 
     - name: Upload to Release
       uses: softprops/action-gh-release@v1
